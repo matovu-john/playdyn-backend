@@ -18,23 +18,7 @@ function dyn(game) {
          }
     }
     const playableCards = myHand.filter(card => card.suit === topCard.suit || card.rank === topCard.rank || card.rank === 'A');
-    
-    const ace = playableCards.find(c => c.rank === 'A');
-    
-    console.log('i have run')
-    if (ace) {
-        return {
-           path: '/api/game-sessions',
-           gameType: 'matatu',
-           gameId: game.id,
-              actionData: {
-               action: 'play-card',
-               playerId: myId,
-               cardId: ace.id
-              }
-         }
-    }
-    
+        
     if (game.newSuit !== null) {
         console.log('newSuit is', game.newSuit)
        // playableCards.forEach(card => console.log(card))
