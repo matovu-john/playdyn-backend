@@ -83,7 +83,9 @@ class Game{
             if (this.isHandEmpty(hand)) {
                 this.endGame(this.currentPlayerId, 'Emptied first');
                 return {
-                    ok: true, 
+                    ok: true,
+                    action: 'play-card',
+                    card: this.topCard,
                     gameOver: true,
                     winnerId: this.winner,
                     winReason: this.winReason,
@@ -103,8 +105,10 @@ class Game{
                 if (lowestPlayers.length > 1) {
                     this.endGame(null, 'No body won. it is a draw');
                     return {
-                        ok: true, 
-                        isGameOver: true,
+                        ok: true,
+                        action: 'play-card',
+                        card: card,
+                        gameOver: true,
                         winnerId: this.winner,
                         reason: this.winReason,
                         playerId: givenPlayerId
@@ -120,7 +124,7 @@ class Game{
                         ok: true,
                         action: 'play-card',
                         card: card,
-                        isGameOver: true,
+                        gameOver: true,
                         winnerId: this.winner,
                         reason: this.winReason,
                         playerId: givenPlayerId,
