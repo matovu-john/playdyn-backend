@@ -4,6 +4,7 @@ const validatePlayers = require('./validate-players.js');
 const Game = require('./matatu-game-constructor.js');
 const {sendMessage} = require('../../helpers/send-message-thru-websocket.js');
 const dynV1 = require('./bots/dyn-v1.js');
+const bots = require('./bots/bots.js');
 
 const gameManager = {
     getGameId: function (gameRequest) {
@@ -46,12 +47,13 @@ const gameManager = {
         humanPlayers.forEach((player) => {
             console.log('playerId is', player.id, 'response is', response)
             sendMessage(player.id, response);
-        });       
+        });
 
-        if (response.nextPlayerId === 'dyn_v1') {
-            const dynzMove = dynV1(game);
-            
-            this.makeAmove(dynzMove);
+        if(!response.nextPlayerId) return;
+
+        if (game.players[game.currentPlayerIndex].type === 'computer') {
+            const botzMove = bots[response.nextPlayerId](game);
+            this.makeAmove(botzMove);
         }
     },
 
@@ -73,6 +75,13 @@ const gameManager = {
 
         game.replay();
         sendMessage(senderId, {ok: true, action: 'replay', message: game});
+
+        const firstPlayer = game.players[game.currentPlayerIndex];
+        
+        if (firstPlayer.type === 'computer') {
+            const botzMove = bots[game.currentPlayerId](game);
+            this.makeAmove(botzMove);
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 const bots = [
-    {name: 'Dyn Rookie', id: 'dyn_v1', type: 'computer'},
-    {name: 'Dyn Kali', id: 'dyn_v2', type: 'computer'}
+    {name: 'Dyn Rookie', id: 'dynRookie', type: 'computer'},
+    {name: 'Dyn Pro', id: 'dynPro', type: 'computer'},
+    {name: 'Dyn Master', id: 'dynMaster', type: 'computer'},
 ];
 
 function  validatePlayers(gameRequest) {

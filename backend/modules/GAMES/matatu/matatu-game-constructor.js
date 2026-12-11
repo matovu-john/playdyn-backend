@@ -39,8 +39,17 @@ class Game{
         this.discardPile.length = 0;
         this.drawPile.length = 0;
         this.topCard = null;
-        this.currentPlayerId = this.players.find(p => p.id !== this.winnerId).id;
         this.status = 'playing';
+        
+        let winnerIndex = this.players.findIndex(p => p.id === this.winner);
+        if (winnerIndex === -1) {
+            winnerIndex = this.players.length - 1;
+        }
+
+        const loserIndex = (winnerIndex + 1) % this.players.length;
+        console.log('looser is', this.players[this.currentPlayerIndex])
+        this.currentPlayerIndex = loserIndex;
+        this.currentPlayerId = this.players[this.currentPlayerIndex].id;
 
         this.drawPile = this.shuffle(DECK);
         this.drawPile.forEach((card, index) => {
