@@ -1,7 +1,8 @@
 const {gameManager} = require('../GAMES/matatu/game-manager.js');
 const sendMessage = require('../helpers/send-message-thru-websocket.js');
+const invitationsHandler = require('../invitations-handler.js');
 
-function websocketRouter(message) {
+function websocketRouter(message, socket) {
     const path = message.path;
     let errMssg;
 
@@ -24,13 +25,18 @@ function websocketRouter(message) {
         gameManager.handleReplay(message);
         return;
     }
+
+    if (path === '/api/invitations') {
+        invitationsHandler(message);
+        return;
+    }
     
     errMssg = {
         status: 'failed',
         reason: `Playdyn does not recognize the path ${path}`
     }
 
-    sendMessage(errMssg, socket);
+    socket.send(JSON.stringify(errMssg));
     
 
     
