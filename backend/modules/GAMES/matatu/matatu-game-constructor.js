@@ -115,7 +115,7 @@ class Game{
            // console.log('topCard', this.topCard)
 
             if (this.isHandEmpty(hand)) {
-                this.endGame(this.currentPlayerId, 'Emptied first');
+                this.endGame(this.currentPlayerId, 'emptied');
                 return {
                     ok: true,
                     action: 'play-card',
@@ -123,7 +123,8 @@ class Game{
                     gameOver: true,
                     winnerId: this.winner,
                     winReason: this.winReason,
-                    playerId: givenPlayerId
+                    playerId: givenPlayerId,
+                    players: this.players
                 }
             }
 
@@ -137,7 +138,7 @@ class Game{
                 const lowestPlayers = handsTotal.filter(p => p.total === lowest);
 
                 if (lowestPlayers.length > 1) {
-                    this.endGame(null, 'No body won. it is a draw');
+                    this.endGame(null, 'draw');
                     return {
                         ok: true,
                         action: 'play-card',
@@ -145,7 +146,8 @@ class Game{
                         gameOver: true,
                         winnerId: this.winner,
                         reason: this.winReason,
-                        playerId: givenPlayerId
+                        playerId: givenPlayerId,
+                        players: this.players
                     }
                 }
                  else {
@@ -153,7 +155,7 @@ class Game{
                         if (lowestPlayer.total < currentPlayer.total) return lowestPlayer;
                         return currentPlayer;
                     });
-                     this.endGame(winner.playerId, 'Emptied thier hand first');
+                     this.endGame(winner.playerId, 'chopped');
                      return {
                         ok: true,
                         action: 'play-card',
@@ -162,6 +164,7 @@ class Game{
                         winnerId: this.winner,
                         reason: this.winReason,
                         playerId: givenPlayerId,
+                        players: this.players
                     }
                 }
                 
