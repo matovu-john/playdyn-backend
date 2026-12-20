@@ -1,45 +1,55 @@
-const {gameManager} = require('../GAMES/matatu/game-manager.js');
-const sendMessage = require('../helpers/send-message-thru-websocket.js');
+const { gameManager: matatuManager } = require('../GAMES/matatu/game-manager.js');
 const invitationsHandler = require('../invitations-handler.js');
 
+const gameManagers = {
+    matatu: matatuManager
+};
+
 function websocketRouter(message, socket) {
-    const path = message.path;
-    let errMssg;
+    const { path, gameType, action } = message;
 
     if (path === '/api/game-sessions') {
-        const gameType = message.gameType;
-    
-        if (gameType === 'matatu') {
-            gameManager.makeAmove(message);
-        } else {
-            errMssg = {
-                status: 'failed',
-                reason: `Theres no such game on Playdyn called ${gameType}`
-            }
-            sendMessage(errMssg);
+        const manager = gameManagers[gameType];
+
+        if (!manager) {
+            socket.send(JSON.stringify({
+                ok: false,
+                reason: `There is no such game on Playdyn called ${gameType}`
+            }));
+            return;
+        }
+
+        switch (action) {
+            case 'create':
+                manager.createGame(message, socket);
+                break;
+
+            case 'move':
+                manager.makeAmove(message);
+                break;
+
+            case 'replay':
+                manager.handleReplay(message);
+                break;
+
+            default:
+                socket.send(JSON.stringify({
+                    ok: false,
+                    reason: `Unknown game action "${action}"`
+                }));
         }
         return;
     }
 
-    if (path === '/api/game-sessions/replay') {
-        gameManager.handleReplay(message);
-        return;
-    }
-
     if (path === '/api/invitations') {
-        invitationsHandler(message);
+        invitationsHandler(message, socket);
         return;
     }
-    
-    errMssg = {
-        status: 'failed',
+
+    socket.send(JSON.stringify({
+        ok: false,
         reason: `Playdyn does not recognize the path ${path}`
-    }
-
-    socket.send(JSON.stringify(errMssg));
-    
-
-    
+    }));
 }
 
 module.exports = websocketRouter;

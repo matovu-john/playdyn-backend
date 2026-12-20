@@ -1,6 +1,8 @@
 const PORT = process.env.PORT || 5000;
+const { db } = require('./database/database.js');
 const createServer = require('./servers/server.js');
-const {setupWebSocket} = require('./servers/setup-websocket.js');
+const { setupWebSocket } = require('./servers/setup-websocket.js');
+
 const server = createServer();
 setupWebSocket(server);
 
