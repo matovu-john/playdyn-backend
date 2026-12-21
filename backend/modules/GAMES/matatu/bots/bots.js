@@ -12,7 +12,6 @@ function makeRequest(game, id, actionData) {
   };
 }
 
-
 function play(game, id, card) {
   return makeRequest(game, id, { action: 'play-card', cardId: card.id });
 }
@@ -33,12 +32,10 @@ function changeSuit(game, id, suit) {
   return makeRequest(game, id, { action: 'change-suit', newSuit: suit });
 }
 
-// ---- only needs the id, not the game ----
 function getHand(game, id) {
   return game.players.find(p => p.id === id).hand;
 }
 
-// ---- only needs the hand ----
 function getLegalCards(game, hand) {
   const top = game.topCard;
   if (top === null) return hand;
@@ -49,7 +46,11 @@ function getLegalCards(game, hand) {
 
 function countSuits(hand) {
   const counts = { '♠': 0, '♣': 0, '♥': 0, '♦': 0 };
-  for (const c of hand) if (c.rank !== 'A') counts[c.suit]++;
+  for (const c of hand) {
+    if (c.rank !== 'A' && counts[c.suit] !== undefined) {
+      counts[c.suit]++;
+    }
+  }
   return counts;
 }
 
@@ -140,130 +141,137 @@ const bots = {
     const hand = getHand(game, id);
     const myIndex = game.players.findIndex(p => p.id === id);
     const nextPlayer = game.players[(myIndex + 1) % game.players.length];
+    const opponents = game.players.filter(p => p.id !== id);
 
     // ------------------------------------------------------------------
-    // Matatu point values (2 is highest at 20, then A=15, face cards, pip)
+    // 1. Fair Card Counting using real c.value from visible cards
     // ------------------------------------------------------------------
-    const cardPoints = (c) => {
-      if (c.rank === 2) return 20;
-      if (c.rank === 'A') return 15;
-      if (c.rank === 'K') return 13;
-      if (c.rank === 'Q') return 12;
-      if (c.rank === 'J') return 11;
-      return Number(c.rank) || 0;   // '7' → 7, etc.
-    };
+    const seenCards = [...hand, ...(game.discardPile || [])];
+    if (game.cutter) seenCards.push(game.cutter);
 
-    // Normalize rank to string so '8' and 8 both work
-    const rankStr = (c) => String(c.rank);
+    const seenTotalValue = seenCards.reduce((sum, c) => sum + c.value, 0);
+    const seenCount = seenCards.length;
+    const unseenCount = Math.max(1, 52 - seenCount);
 
-    // ------------------------------------------------------------------
-    // Suit counting — symbols, EXCLUDING Aces (wild)
-    // ------------------------------------------------------------------
-    const countSuits = (cards) => {
-      const counts = { '♠': 0, '♣': 0, '♥': 0, '♦': 0 };
-      for (const c of cards) {
-        if (c.rank !== 'A' && counts[c.suit] !== undefined) {
-          counts[c.suit]++;
-        }
-      }
-      return counts;
-    };
+    const discardedSuits = { '♠': 0, '♣': 0, '♥': 0, '♦': 0 };
+    for (const c of (game.discardPile || [])) {
+      if (discardedSuits[c.suit] !== undefined) discardedSuits[c.suit]++;
+    }
 
-    // Estimate an opponent's hand total from hand SIZE only (avg ~8.5 pts/card)
-    const AVG_PTS_PER_CARD = 8.5;
-    const estimateOpponentTotal = (opp) => opp.hand.length * AVG_PTS_PER_CARD;
+    const estDeckTotal = seenCount > 10 ? (seenTotalValue / seenCount) * 52 : 380;
+    const estUnseenAvg = Math.max(3, (estDeckTotal - seenTotalValue) / unseenCount);
 
     // ------------------------------------------------------------------
-    // 1. Forced suit change after playing an Ace
+    // 2. Forced suit change after playing an Ace
     // ------------------------------------------------------------------
     if (game.awaitingSuitChange) {
       const counts = countSuits(hand);
-      const sorted = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-      // Endgame: if this Ace emptied my hand, pick my WEAKEST suit to strand opponents.
-      // Otherwise: pick my STRONGEST suit to keep follow-ups available.
-      const bestSuit = hand.length === 0 ? sorted[sorted.length - 1] : sorted[0];
-      return changeSuit(game, id, bestSuit);
+      const suits = ['♠', '♣', '♥', '♦'];
+
+      // Pick strongest suit; break ties by whichever suit is most depleted in discardPile
+      suits.sort((a, b) => (counts[b] - counts[a]) || (discardedSuits[b] - discardedSuits[a]));
+      return changeSuit(game, id, suits[0]);
     }
 
     // ------------------------------------------------------------------
-    // 2. Legal moves & forced branches
+    // 3. Legal moves & Pick-2 defense
     // ------------------------------------------------------------------
     const legal = getLegalCards(game, hand);
     if (legal.length === 0) return drawOrPass(game, id);
-    if (game.pendingPick2) return play(game, id, legal[0]);
 
-    // ------------------------------------------------------------------
-    // 3. Score every legal card
-    // ------------------------------------------------------------------
     const counts = countSuits(hand);
-    const oppDanger = nextPlayer.hand.length <= 2;
-    const endgame = hand.length <= 2;
-    const myTotal = hand.reduce((sum, c) => sum + cardPoints(c), 0);
 
-    // Global opponents total estimate (for cutter decisions)
-    const opponentsTotal = game.players
-      .filter(p => p.id !== id)
-      .reduce((sum, p) => sum + estimateOpponentTotal(p), 0);
-    const avgOpponentTotal = opponentsTotal / Math.max(1, game.players.length - 1);
+    if (game.pendingPick2) {
+      const bestTwo = [...legal].sort((a, b) => (counts[b.suit] || 0) - (counts[a.suit] || 0))[0];
+      return play(game, id, bestTwo);
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Score every legal card using real engine rules
+    // ------------------------------------------------------------------
+    const oppDanger = nextPlayer.hand.length <= 2;
+    const oppOneCard = nextPlayer.hand.length === 1;
+    const myTotal = hand.reduce((sum, c) => sum + c.value, 0);
+
+    const minOpponentEstTotal = Math.min(
+      ...opponents.map(p => p.hand.length * estUnseenAvg)
+    );
+
+    const isSkip = (c) => c.rank === 8 || c.rank === 'J';
+    const isCutter = (c) => game.cutter && c.suit === game.cutter.suit && c.rank === 7;
 
     const scored = legal.map(c => {
       let score = 0;
 
-      // (a) Prefer shedding high-point cards first
-      score -= cardPoints(c);
+      // RULE A: Instant Win Check (matches approveMove order: empty hand -> cutter)
+      if (hand.length === 1) {
+        return { card: c, score: -10000 };
+      }
 
-      // (b) Prefer playing from suits we have many of (keeps variety)
+      if (isCutter(c)) {
+        const myTotalAfterCut = myTotal - c.value;
+        const margin = oppOneCard ? 0 : 5;
+        if (myTotalAfterCut + margin < minOpponentEstTotal) {
+          return { card: c, score: -5000 };
+        } else {
+          score += 500;
+        }
+      }
+
+      // RULE B: Shed highest real c.value cards first
+      score -= c.value * 1.5;
+
+      // RULE C: Play from dominant suit to maintain control
       score -= (counts[c.suit] ?? 0) * 5;
 
-      // (c) Aces & 2s: hoard normally, unleash when opponent is close to winning
-      if (c.rank === 'A') score += oppDanger ? -90 : 100;
-      if (c.rank === 2)   score += oppDanger ? -80 : 50;
+      // RULE D: Preserve rank-bridge cards while current suit is still playable
+      const hasBridge = hand.some(o => o.id !== c.id && o.rank === c.rank && o.suit !== c.suit);
+      if (hasBridge && (counts[c.suit] ?? 0) > 1 && c.rank !== 'A' && c.rank !== 2) {
+        score += 14;
+      }
 
-      // (d) Skips (8 / J): smart follow-up check
-      if (rankStr(c) === '8' || c.rank === 'J') {
-        const hasFollowUp = hand.some(other =>
-          other.id !== c.id &&
-          (other.suit === c.suit || other.rank === c.rank || other.rank === 'A')
+      // RULE E: Aces & 2s — save for emergencies, unleash when opponent is close to winning
+      if (c.rank === 'A') score += oppDanger ? -110 : 95;
+      if (c.rank === 2)   score += oppDanger ? -95 : 50;
+
+      // RULE F: Extra-turn cards (8 and J)
+      if (isSkip(c)) {
+        const validFollowUps = hand.filter(o =>
+          o.id !== c.id && (o.suit === c.suit || o.rank === c.rank || o.rank === 'A')
         );
-        score += hasFollowUp ? -45 : 35;
-      }
 
-      // (e) Cutter 7 — only play it when we'd likely have the LOWEST total.
-      const isCutter7 = game.cutter && c.suit === game.cutter.suit && rankStr(c) === '7';
-      if (isCutter7) {
-        const myTotalAfterCut = myTotal - cardPoints(c);
-        const likelyWin = myTotalAfterCut < avgOpponentTotal;
-        if (likelyWin) {
-          score -= 1000;             // play it — likely win
+        if (validFollowUps.length > 0) {
+          const bestFollowUp = validFollowUps.reduce((best, cur) =>
+            cur.value > best.value ? cur : best
+          );
+          if (hand.length === 2 && !isSkip(bestFollowUp)) {
+            score -= 200;
+          } else if (isCutter(bestFollowUp) && (myTotal - c.value - bestFollowUp.value + 5 < minOpponentEstTotal)) {
+            score -= 300;
+          } else {
+            score -= (30 + bestFollowUp.value);
+          }
         } else {
-          score += 300;              // protect it — too risky
+          score += 120;
         }
       }
 
-      // (f) Endgame: don't strand ourselves with an unplayable 8/J
-      if (endgame && hand.length === 2) {
-        const otherCard = hand.find(o => o.id !== c.id);
-        const otherIsDead = otherCard && (rankStr(otherCard) === '8' || otherCard.rank === 'J');
-        const thisIsDead = rankStr(c) === '8' || c.rank === 'J';
-        if (otherIsDead && !thisIsDead) {
-          score += 60;               // play the normal card LAST, dead card FIRST
+      // RULE G: Endgame — never leave an unplayable 8/J as our final card
+      if (hand.length === 2) {
+        const other = hand.find(o => o.id !== c.id);
+        if (other && isSkip(other) && !isSkip(c)) {
+          score += 90;
         }
       }
 
-      // (g) Deterministic tie-breaker (card IDs end in a digit)
+      // Deterministic tie-breaker
       const lastChar = c.id.charCodeAt(c.id.length - 1);
       score += Number.isFinite(lastChar) ? lastChar / 1000 : 0;
 
       return { card: c, score };
     }).sort((a, b) => a.score - b.score);
 
-    const chosen = scored[0].card;
-
-    // ------------------------------------------------------------------
-    // 4. No "suicidal cut" stall — if the cutter is the ONLY legal move,
-    //    play it. Drawing forever is worse than losing the cut.
-    // ------------------------------------------------------------------
-    return play(game, id, chosen);
+    return play(game, id, scored[0].card);
   }
 
 };
