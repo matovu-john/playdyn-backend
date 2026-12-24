@@ -4,6 +4,7 @@ class Game {
     constructor(playersObjects) {
         this.players = playersObjects.map((player) => {
             player.hand = [];
+            player.wins = player.wins || 0;
             return player;
         });
         this.id = null;
@@ -21,6 +22,7 @@ class Game {
         this.winner = null;
         this.winReason = null;
         this.status = 'playing';
+        this.totalRounds = 0;
         this.start();
     }
 
@@ -151,7 +153,8 @@ class Game {
                     winnerId: this.winner,
                     winReason: this.winReason,
                     playerId: givenPlayerId,
-                    players: this.players
+                    players: this.players,
+                    totalRounds: this.totalRounds
                 };
             }
 
@@ -182,7 +185,8 @@ class Game {
                         winnerId: this.winner,
                         reason: this.winReason,
                         playerId: givenPlayerId,
-                        players: this.players
+                        players: this.players,
+                        totalRounds: this.totalRounds
                     };
                 } else {
                     const winner = handsTotal.reduce((lowestPlayer, currentPlayer) => {
@@ -198,7 +202,8 @@ class Game {
                         winnerId: this.winner,
                         reason: this.winReason,
                         playerId: givenPlayerId,
-                        players: this.players
+                        players: this.players,
+                        totalRounds: this.totalRounds
                     };
                 }
             }
@@ -420,6 +425,14 @@ class Game {
         this.winReason = reason;
         this.gameOver = true;
         this.status = 'finished';
+        this.totalRounds += 1;
+
+        if (winnerId !== null) {
+            const winningPlayer = this.players.find(p => p.id === winnerId);
+            if (winningPlayer) {
+                winningPlayer.wins = (winningPlayer.wins || 0) + 1;
+            }
+        }
     }
 }
 
