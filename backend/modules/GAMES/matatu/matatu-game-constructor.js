@@ -25,11 +25,10 @@ class Game {
     }
 
     static fromJSON(data) {
-    const game = Object.create(Game.prototype);
-    Object.assign(game, data);
-    return game;
-}
-
+        const game = Object.create(Game.prototype);
+        Object.assign(game, data);
+        return game;
+    }
 
     start() {
         this.drawPile = this.shuffle(DECK);
@@ -276,6 +275,19 @@ class Game {
                 };
             }
 
+            if (!this.hasPlayableCard(hand)) {
+                this.goToNextPlayer();
+                return {
+                    ok: true,
+                    nextPlayerId: this.currentPlayerId,
+                    playerId: givenPlayerId,
+                    action: 'draw-card',
+                    cards: drawnCards,
+                    canPass: false,
+                    autoPassed: true
+                };
+            }
+
             this.hasDrawnThisTurn = true;
             return {
                 ok: true,
@@ -362,6 +374,10 @@ class Game {
         if (card.rank === 'A' || this.topCard.suit === card.suit || this.topCard.rank === card.rank) return true;
     }
 
+    hasPlayableCard(hand) {
+        return hand.some(card => this.isValidMove(card));
+    }
+
     playCard(hand, cardId) {
         const card = hand.splice(hand.findIndex(c => c.id === cardId), 1)[0];
         this.topCard = card;
@@ -406,6 +422,5 @@ class Game {
         this.status = 'finished';
     }
 }
-
 
 module.exports = Game;
