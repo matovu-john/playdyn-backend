@@ -83,12 +83,31 @@ class Game {
     }
 
     reshuffle() {
-        const discardedCards = this.drawPile.filter(card => card.id !== this.topCard.id);
-        for (let i = discardedCards.length - 1; i > 0; i--) {
+        if (this.discardPile.length <= 1) return false;
+
+        const cardsToRecycle = this.discardPile.filter(card => card.id !== this.topCard.id);
+        for (let i = cardsToRecycle.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
-            [discardedCards[i], discardedCards[j]] = [discardedCards[j], discardedCards[i]];
+            [cardsToRecycle[i], cardsToRecycle[j]] = [cardsToRecycle[j], cardsToRecycle[i]];
         }
-        return discardedCards;
+
+        this.drawPile = cardsToRecycle;
+        this.discardPile = [this.topCard];
+        return true;
+    }
+
+    drawOneCard() {
+        let reshuffled = false;
+
+        if (this.drawPile.length === 0) {
+            reshuffled = this.reshuffle();
+        }
+
+        if (this.drawPile.length === 0) {
+            return { card: null, reshuffled };
+        }
+
+        return { card: this.drawPile.pop(), reshuffled };
     }
 
     dealCards() {
@@ -256,15 +275,20 @@ class Game {
 
             const drawnCards = [];
             const wasPick2 = this.pendingPick2;
+            const drawCount = this.pendingPick2 ? 2 : 1;
+            let didReshuffle = false;
 
-            if (this.pendingPick2) {
-                for (let i = 1; i < 2; i++) {
-                    drawnCards.push(this.drawPile.pop());
-                }
+            for (let i = 0; i < drawCount; i++) {
+                const { card, reshuffled } = this.drawOneCard();
+                if (reshuffled) didReshuffle = true;
+                if (card) drawnCards.push(card);
+            }
+
+            if (this.drawPile.length === 0 && this.reshuffle()) {
+                didReshuffle = true;
             }
 
             const hand = this.players.find(p => p.id === givenPlayerId).hand;
-            drawnCards.push(this.drawPile.pop());
             hand.push(...drawnCards);
             this.pendingPick2 = false;
 
@@ -276,7 +300,9 @@ class Game {
                     playerId: givenPlayerId,
                     action: 'draw-card',
                     cards: drawnCards,
-                    canPass: false
+                    canPass: false,
+                    reshuffled: didReshuffle,
+                    drawPile: this.drawPile
                 };
             }
 
@@ -289,7 +315,9 @@ class Game {
                     action: 'draw-card',
                     cards: drawnCards,
                     canPass: false,
-                    autoPassed: true
+                    autoPassed: true,
+                    reshuffled: didReshuffle,
+                    drawPile: this.drawPile
                 };
             }
 
@@ -300,7 +328,9 @@ class Game {
                 playerId: givenPlayerId,
                 action: 'draw-card',
                 cards: drawnCards,
-                canPass: true
+                canPass: true,
+                reshuffled: didReshuffle,
+                drawPile: this.drawPile
             };
         }
 
