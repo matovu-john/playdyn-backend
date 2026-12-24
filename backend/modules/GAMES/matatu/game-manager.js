@@ -103,6 +103,7 @@ const gameManager = {
             sendMessage(senderId, {
                 ok: false,
                 gameType: 'matatu',
+                playerId: senderId,
                 reason: 'Invalid game session ID'
             });
             return;
@@ -114,16 +115,23 @@ const gameManager = {
             sendMessage(senderId, {
                 ok: false,
                 gameType: 'matatu',
-                reason: 'This game has already finished',
-                playerId: actionData.playerId
+                playerId: senderId,
+                reason: 'This game has already finished'
             });
             return;
         }
 
         const response = {
             gameType: 'matatu',
+            playerId: senderId,
             ...game.approveMove(actionData)
         };
+
+        // Send rejected moves only to the requesting player and exit early
+        if (!response.ok) {
+            sendMessage(senderId, response);
+            return;
+        }
 
         persistGameState(game);
 
@@ -156,6 +164,7 @@ const gameManager = {
             sendMessage(senderId, {
                 ok: false,
                 gameType: 'matatu',
+                playerId: senderId,
                 reason: 'Invalid game session ID'
             });
             return;
@@ -165,6 +174,7 @@ const gameManager = {
             sendMessage(senderId, {
                 ok: false,
                 gameType: 'matatu',
+                playerId: senderId,
                 reason: 'Game is still active'
             });
             return;
