@@ -5,6 +5,7 @@ class Game {
         this.players = playersObjects.map((player) => {
             player.hand = [];
             player.wins = player.wins || 0;
+            player.points = 0;
             return player;
         });
         this.id = null;
@@ -43,7 +44,10 @@ class Game {
     }
 
     replay() {
-        this.players.forEach(player => player.hand.length = 0);
+        this.players.forEach((player) => {
+            player.hand.length = 0;
+            player.points = 0;
+        });
         this.discardPile.length = 0;
         this.drawPile.length = 0;
         this.topCard = null;
@@ -202,7 +206,7 @@ class Game {
                         card: card,
                         gameOver: true,
                         winnerId: this.winner,
-                        reason: this.winReason,
+                        winReason: this.winReason,
                         playerId: givenPlayerId,
                         players: this.players,
                         totalRounds: this.totalRounds
@@ -219,7 +223,7 @@ class Game {
                         card: card,
                         gameOver: true,
                         winnerId: this.winner,
-                        reason: this.winReason,
+                        winReason: this.winReason,
                         playerId: givenPlayerId,
                         players: this.players,
                         totalRounds: this.totalRounds
@@ -456,6 +460,10 @@ class Game {
         this.gameOver = true;
         this.status = 'finished';
         this.totalRounds += 1;
+
+        this.players.forEach((player) => {
+            player.points = player.hand.reduce((runningTotal, card) => card.value + runningTotal, 0);
+        });
 
         if (winnerId !== null) {
             const winningPlayer = this.players.find(p => p.id === winnerId);
